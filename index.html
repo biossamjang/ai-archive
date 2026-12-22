@@ -73,6 +73,14 @@
     .reader-body { max-width: 680px; margin: 0 auto; padding: 24px 18px 80px; }
     .chapter-text { font-size: var(--reader-size); line-height: var(--reader-lh); white-space: pre-line; }
     .toon-img { width: 100%; border-radius: 10px; display: block; margin-bottom: 10px; }
+    .reader.html-mode { overflow: hidden; }
+    .reader.html-mode.open { display: flex; flex-direction: column; }
+    .reader.html-mode .reader-body, .reader.html-mode #fontRow, #epRow, .reader-frame { display: none; }
+    .reader.html-mode.multi #epRow { display: flex; flex-wrap: nowrap; min-width: 0; }
+    .reader.html-mode .reader-frame { display: block; flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+    #epSelect { min-width: 0; max-width: 130px; }
+    .btn { white-space: nowrap; }
+    .btn:disabled { opacity: 0.4; cursor: default; }
     .nav-bar { display: flex; justify-content: space-between; gap: 10px; margin-top: 28px; }
   </style>
 </head>
@@ -98,11 +106,17 @@
   <section class="reader" id="reader" aria-modal="true">
     <div class="reader-bar">
       <button class="btn" id="closeReader" type="button">목록으로</button>
-      <div class="row">
+      <div class="row" id="epRow">
+        <button class="btn" id="epPrev" type="button">이전</button>
+        <select class="btn" id="epSelect" aria-label="회차 선택"></select>
+        <button class="btn" id="epNext" type="button">다음</button>
+      </div>
+      <div class="row" id="fontRow">
         <button class="btn" id="fontMinus" type="button">가-</button>
         <button class="btn" id="fontPlus" type="button">가+</button>
       </div>
     </div>
+    <iframe class="reader-frame" id="readerFrame" title="작품 본문"></iframe>
     <div class="reader-body">
       <div class="badge" id="readerMeta"></div>
       <h2 id="readerTitle" style="margin:10px 0 18px;"></h2>
@@ -115,7 +129,11 @@
   </section>
 
   <script>
-    // 실제 배포 시 chapters/*.txt 또는 JSON fetch로 교체하면 장편(160화)도 가볍게 운영 가능
+    // files: 저장소에 올린 HTML 파일 경로. 이름과 대소문자가 실제 파일과 똑같아야 합니다.
+    const range = (from, to, fn) => Array.from({ length: to - from + 1 }, (_, i) => fn(from + i));
+    const pad = n => String(n).padStart(2, "0");
+    const toonEp = n => ({ name: `${n}화`, path: `웹툰/낯선번호/strange_number_ep${pad(n)}.html` });
+
     const ARCHIVE = {
       novel: [
         {
@@ -139,9 +157,34 @@
         },
         {
           id: "unknown-number",
+          hold: true, // 준비 중 표시. 파일을 올린 뒤 이 줄을 지우면 읽기 버튼이 나옵니다
           title: "낯선 번호",
           status: "완결",
-          desc: "20화 + 외전 2편 구성의 드라마 웹소설."
+          desc: "20화 + 외전 2편 구성의 드라마 웹소설.",
+          files: [{ name: "전체", path: "1.낯선_번호.html" }]
+        },
+        {
+          id: "unsent-reply",
+          hold: true, // 준비 중 표시. 파일을 올린 뒤 이 줄을 지우면 읽기 버튼이 나옵니다
+          title: "부치지 못한 답장",
+          status: "완결 · 번외편",
+          desc: "「낯선 번호」 번외편. 전 8화.",
+          files: [{ name: "전체", path: "2.부치지_못한_답장.html" }]
+        },
+        {
+          id: "three-names",
+          hold: true, // 준비 중 표시. 파일을 올린 뒤 이 줄을 지우면 읽기 버튼이 나옵니다
+          title: "세 개의 이름",
+          status: "완결 · 번외편",
+          desc: "「낯선 번호」 번외편. 전 8화.",
+          files: [{ name: "전체", path: "3.세개의_이름.html" }]
+        },
+        {
+          id: "narae",
+          title: "나래",
+          status: "초고 · 14장",
+          desc: "의인화 개미 중편.",
+          files: [{ name: "전체", path: "나래.html" }]
         },
         {
           id: "reconnect",
@@ -163,9 +206,23 @@
         {
           id: "narae-toon",
           title: "나래",
-          status: "보관/시안",
-          desc: "세로 스크롤 기준으로 이미지(WebP) 배열을 넣어 확인하는 웹툰 시안.",
-          pages: []
+          status: "14장",
+          desc: "개미 나래의 이야기. 세로 스크롤 웹툰.",
+          files: range(1, 14, n => ({ name: `${n}장`, path: `웹툰/나래/narae_chapter${n}.html` }))
+        },
+        {
+          id: "unknown-number-toon",
+          hold: true, // 준비 중 표시. 파일을 올린 뒤 이 줄을 지우면 읽기 버튼이 나옵니다
+          title: "낯선 번호",
+          status: "20화 + 에필로그",
+          desc: "소설 「낯선 번호」 웹툰 각색.",
+          files: [
+            ...range(1, 8, toonEp),
+            { name: "8.5화", path: "웹툰/낯선번호/strange_number_ep08_5.html" },
+            ...range(9, 20, toonEp),
+            { name: "에필로그", path: "웹툰/낯선번호/strange_number_epilogue.html" },
+            { name: "새로운 에필로그", path: "웹툰/낯선번호/strange_number_epilogue_alternate.html" }
+          ]
         }
       ]
     };
@@ -186,12 +243,59 @@
       document.getElementById("themeBtn").textContent = isLight ? "다크 모드" : "라이트 모드";
     };
 
+    // HTML 파일로 된 작품 열기
+    const frame = document.getElementById("readerFrame");
+    const epSelect = document.getElementById("epSelect");
+    const encodePath = p => p.split("/").map(encodeURIComponent).join("/");
+
+    window.openFile = (id, i) => {
+      const w = [...ARCHIVE.novel, ...ARCHIVE.webtoon].find(x => x.id === id);
+      state.work = w;
+      epSelect.innerHTML = w.files.map((f, n) => `<option value="${n}">${f.name}</option>`).join("");
+      readerEl.classList.add("open", "html-mode");
+      readerEl.classList.toggle("multi", w.files.length > 1);
+      document.body.style.overflow = "hidden";
+      showFile(Math.min(i, w.files.length - 1));
+    };
+
+    function showFile(i) {
+      const w = state.work, path = w.files[i].path, key = "scroll_" + path;
+      state.idx = i;
+      localStorage.setItem("last_" + w.id, String(i));
+      epSelect.value = String(i);
+      document.getElementById("epPrev").disabled = i === 0;
+      document.getElementById("epNext").disabled = i === w.files.length - 1;
+      frame.onload = () => {
+        const win = frame.contentWindow;
+        if (win.location.href === "about:blank") return;
+        win.scrollTo({ top: Number(localStorage.getItem(key) || 0), behavior: "instant" });
+        win.addEventListener("scroll", () => localStorage.setItem(key, String(Math.round(win.scrollY))));
+      };
+      frame.contentWindow.location.replace(encodePath(path));
+    }
+    epSelect.onchange = () => showFile(Number(epSelect.value));
+    document.getElementById("epPrev").onclick = () => showFile(state.idx - 1);
+    document.getElementById("epNext").onclick = () => showFile(state.idx + 1);
+
+    function fileButton(item, savedIdx) {
+      const f = item.files[savedIdx] || item.files[0];
+      const started = savedIdx > 0 || Number(localStorage.getItem("scroll_" + f.path) || 0) > 0;
+      const label = item.files.length > 1
+        ? (started ? `${f.name} 이어읽기` : "처음부터 읽기")
+        : (started ? "이어읽기" : "읽기");
+      return `<button class="btn primary" onclick="openFile('${item.id}', ${savedIdx})">${label}</button>`;
+    }
+
     function renderList() {
       const items = ARCHIVE[state.tab] || [];
       listEl.innerHTML = items.map(item => {
         const savedIdx = Number(localStorage.getItem("last_" + item.id) || 0);
-        const action = item.url
+        const action = item.hold
+          ? `<span class="badge">준비 중</span>`
+          : item.url
           ? `<a class="btn primary" href="${item.url}" target="_blank" rel="noopener">유튜브로 보기</a>`
+          : (item.files && item.files.length)
+            ? fileButton(item, savedIdx)
           : (item.chapters && item.chapters.length)
             ? `<button class="btn primary" onclick="openWork('${item.id}', ${savedIdx})">${savedIdx > 0 ? (savedIdx + 1) + "화 이어읽기" : "첫 화 읽기"}</button>`
             : `<span class="badge">원고·컷 업로드 대기</span>`;
@@ -216,6 +320,7 @@
       localStorage.setItem("last_" + work.id, String(state.idx));
       renderReader();
       readerEl.classList.add("open");
+      readerEl.scrollTop = 0;
     };
 
     function renderReader() {
@@ -228,7 +333,12 @@
       document.getElementById("nextBtn").disabled = state.idx >= w.chapters.length - 1;
     }
 
-    document.getElementById("closeReader").onclick = () => readerEl.classList.remove("open");
+    document.getElementById("closeReader").onclick = () => {
+      if (readerEl.classList.contains("html-mode")) frame.contentWindow.location.replace("about:blank");
+      readerEl.classList.remove("open", "html-mode", "multi");
+      document.body.style.overflow = "";
+      renderList();
+    };
     document.getElementById("prevBtn").onclick = () => { if (state.idx > 0) { state.idx--; localStorage.setItem("last_" + state.work.id, state.idx); renderReader(); } };
     document.getElementById("nextBtn").onclick = () => { if (state.idx < state.work.chapters.length - 1) { state.idx++; localStorage.setItem("last_" + state.work.id, state.idx); renderReader(); } };
     document.getElementById("fontMinus").onclick = () => { state.fontSize = Math.max(14, state.fontSize - 1); document.documentElement.style.setProperty("--reader-size", state.fontSize + "px"); };
