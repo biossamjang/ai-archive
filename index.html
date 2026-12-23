@@ -139,12 +139,11 @@
         {
           id: "dream-auction",
           title: "예지몽 경매소",
-          status: "진행중 · 1~150화 반영",
+          status: "3부 · 160화",
           desc: "2048년 서울, 꿈을 추출해 거래하는 암시장에서 '멸망 칩'의 비밀을 쫓는 해몽가 차무진의 이야기.",
-          chapters: [
-            { name: "1화. 감정", body: "남의 악몽을 하루 세 편씩 보면, 내 꿈은 꾸지 않게 된다.\n\n여기에 회차별 정본 텍스트를 넣어 주세요." },
-            { name: "2화. 반동", body: "무영각의 경매는 소리 없이 진행된다." }
-          ]
+          // ebook: 목차와 이어읽기 기능이 페이지 안에 들어 있는 작품
+          ebook: true,
+          files: [{ name: "전체", path: "dream-auction/index.html" }]
         },
         {
           id: "decoherence",
@@ -267,7 +266,7 @@
       document.getElementById("epNext").disabled = i === w.files.length - 1;
       frame.onload = () => {
         const win = frame.contentWindow;
-        if (win.location.href === "about:blank") return;
+        if (win.location.href === "about:blank" || w.ebook) return;
         win.scrollTo({ top: Number(localStorage.getItem(key) || 0), behavior: "instant" });
         win.addEventListener("scroll", () => localStorage.setItem(key, String(Math.round(win.scrollY))));
       };
@@ -278,6 +277,7 @@
     document.getElementById("epNext").onclick = () => showFile(state.idx + 1);
 
     function fileButton(item, savedIdx) {
+      if (item.ebook) return `<button class="btn primary" onclick="openFile('${item.id}', 0)">읽기</button>`;
       const f = item.files[savedIdx] || item.files[0];
       const started = savedIdx > 0 || Number(localStorage.getItem("scroll_" + f.path) || 0) > 0;
       const label = item.files.length > 1
